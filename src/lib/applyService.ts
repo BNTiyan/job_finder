@@ -3,145 +3,254 @@ import { getAnswerForQuestion } from "@/data/applicationAnswers";
 import * as cheerio from "cheerio";
 
 export interface UserProfile {
-    firstName: string;
-    lastName: string;
-    email: string;
-    phone: string;
-    linkedin: string;
-    github: string;
-    portfolio: string;
-    location: string;
-    resumeUrl: string; // URL to the uploaded resume in cloud or base64
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  linkedin: string;
+  github: string;
+  portfolio: string;
+  location: string;
+  gender?: string;
+  race?: string;
+  resumeUrl?: string;
 }
 
-export async function applyToGreenhouse(job: Job, profile: UserProfile) {
-    console.log(`[Auto-Apply] Submitting REAL application to Greenhouse: ${job.company} - ${job.title}...`);
-    try {
-        let fetchUrl = job.applyUrl;
+export interface ResumeFilePayload {
+  name: string;
+  type: string;
+  base64: string;
+}
 
-        // If it's a scraped greenhouse job, bypass the iframe and fetch the direct form!
-        if (job.id.startsWith('gh-')) {
-            const [, companyId, ...jobIdParts] = job.id.split("-");
-            const jobId = jobIdParts.join("-");
-            fetchUrl = `https://boards.greenhouse.io/embed/job_app?for=${companyId}&token=${jobId}`;
-            console.log(`[Auto-Apply] Bypassing wrapper. Fetching raw form: ${fetchUrl}`);
-        }
+export interface InspectedQuestion {
+  name: string;
+  label: string;
+  kind: "text" | "textarea" | "select";
+  options?: string[];
+  suggestedAnswer: string;
+}
 
-        // 1. Fetch the actual application board page
-        const response = await fetch(fetchUrl, {
-            headers: {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36",
-            }
-        });
+export interface GreenhouseFormInspection {
+  ok: boolean;
+  submitUrl?: string;
+  hiddenFields?: Record<string, string>;
+  questions: InspectedQuestion[];
+  message?: string;
+}
 
-        if (!response.ok) {
-            return { success: false, message: "Failed to access company application page. They may be blocking automated requests." };
-        }
+export interface GreenhouseApplyOptions {
+  customAnswers?: Record<string, string>;
+  whyFit?: string;
+  resumeFile?: ResumeFilePayload;
+}
 
-        const html = await response.text();
-        const $ = cheerio.load(html);
+const BROWSER_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
-        // 2. Find the form
-        const form = $("form#application_form");
-        if (!form.length) {
-            return { success: false, message: "Could not find the application form on the page." };
-        }
+const FIT_QUESTION_PATTERN = /\b(why|fit|interest|interested|about yourself|cover letter|motivation)\b/i;
 
-        const submitUrl = form.attr("action");
-        if (!submitUrl) {
-            return { success: false, message: "Could not find the form submission URL." };
-        }
-
-        // 3. Extract hidden required tokens
-        const formData = new FormData();
-        $("input[type='hidden']").each((_, el) => {
-            const name = $(el).attr("name");
-            const val = $(el).val();
-            if (name && val) {
-                formData.append(name, val.toString());
-            }
-        });
-
-        // 4. Build the multipart form payload
-        formData.append("job_application[first_name]", profile.firstName);
-        formData.append("job_application[last_name]", profile.lastName);
-        formData.append("job_application[email]", profile.email);
-        formData.append("job_application[phone]", profile.phone);
-        if (profile.location) formData.append("job_application[location]", profile.location);
-
-        // Standard URL fields
-        if (profile.linkedin) formData.append("job_application[answers][LinkedIn]", profile.linkedin);
-        if (profile.github) formData.append("job_application[answers][GitHub]", profile.github);
-        if (profile.portfolio) formData.append("job_application[answers][Portfolio]", profile.portfolio);
-
-        // 5. Parse custom questions and answer them!
-        $(".custom_question").each((_, el) => {
-            const labelText = $(el).find("label").text().trim();
-            const input = $(el).find("input[type='text'], select, textarea").first();
-            const nameAttr = input.attr("name");
-
-            if (nameAttr && labelText) {
-                const answerOrAnswers = getAnswerForQuestion(labelText, profile);
-
-                if (input[0].tagName === 'select') {
-                    let selectedValue = "";
-                    const options = $(el).find("option");
-                    const targetAnswers = Array.isArray(answerOrAnswers) ? answerOrAnswers : [answerOrAnswers];
-
-                    // Try to find an option matching any of our preferred answers
-                    for (const target of targetAnswers) {
-                        options.each((_, opt) => {
-                            const optText = $(opt).text().trim();
-                            if (!selectedValue && optText.toLowerCase().includes(target.toLowerCase())) {
-                                selectedValue = $(opt).attr("value") || optText;
-                            }
-                        });
-                        if (selectedValue) break; // Found a match!
-                    }
-
-                    // If no match found, pick the first valid option (skipping "Please select")
-                    if (!selectedValue && options.length > 1) {
-                        const fallbackOpt = $(options[1]);
-                        selectedValue = fallbackOpt.attr("value") || fallbackOpt.text();
-                    }
-
-                    formData.append(nameAttr, selectedValue);
-                    console.log(`[Auto-Apply] Answering dropdown: "${labelText}" -> "${selectedValue}"`);
-                } else {
-                    const answerStr = Array.isArray(answerOrAnswers) ? answerOrAnswers[0] : answerOrAnswers;
-                    formData.append(nameAttr, answerStr);
-                    console.log(`[Auto-Apply] Answering text: "${labelText}" -> "${answerStr}"`);
-                }
-            }
-        });
-
-        // 6. Attempt the POST request
-        const submitResponse = await fetch(submitUrl.startsWith('http') ? submitUrl : `https://boards.greenhouse.io${submitUrl}`, {
-            method: 'POST',
-            body: formData,
-            headers: {
-                // Do not explicitly set Content-Type so fetch can auto-generate the multipart boundary
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36",
-            }
-        });
-
-        if (submitResponse.ok) {
-            console.log(`[Auto-Apply] Success! Submitted to Greenhouse.`);
-            return { success: true, message: "Successfully submitted application payload!" };
-        } else {
-            console.error(`[Auto-Apply] Failed with status: ${submitResponse.status}`);
-            return { success: false, message: `Submission rejected by server (Status ${submitResponse.status}). Bot protections may be active.` };
-        }
-
-    } catch (err) {
-        console.error(err);
-        return { success: false, message: "An error occurred while building the submission payload." };
+export function resolveGreenhouseFormUrl(job: Job): string {
+  if (job.id.startsWith("gh-")) {
+    const [, companyId, ...jobIdParts] = job.id.split("-");
+    const jobId = jobIdParts.join("-");
+    if (companyId && jobId) {
+      return `https://boards.greenhouse.io/embed/job_app?for=${companyId}&token=${jobId}`;
     }
+  }
+  return job.applyUrl;
 }
 
-export async function applyToLever(job: Job, profile: UserProfile) {
-    console.log(`[Auto-Apply] Submitting to Lever: ${job.company} - ${job.title}...`);
-    // Simulate network delay
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    return { success: true, message: "Successfully applied via simulated submission." };
+function pickSelectOption(
+  options: Array<{ value: string; text: string }>,
+  preferred: string | string[]
+): string {
+  const targets = Array.isArray(preferred) ? preferred : [preferred];
+  for (const target of targets) {
+    const match = options.find((opt) =>
+      opt.text.toLowerCase().includes(target.toLowerCase())
+    );
+    if (match) return match.value || match.text;
+  }
+  if (options.length > 1) {
+    return options[1].value || options[1].text;
+  }
+  return options[0]?.value || options[0]?.text || "";
+}
+
+/** Fetch and inspect a Greenhouse application form without submitting it. */
+export async function inspectGreenhouseForm(
+  job: Job,
+  profile?: Partial<UserProfile>
+): Promise<GreenhouseFormInspection> {
+  try {
+    const fetchUrl = resolveGreenhouseFormUrl(job);
+    const response = await fetch(fetchUrl, {
+      headers: { "User-Agent": BROWSER_UA },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        questions: [],
+        message: `Failed to access application page (HTTP ${response.status}).`,
+      };
+    }
+
+    const html = await response.text();
+    const $ = cheerio.load(html);
+    const form = $("form#application_form");
+    if (!form.length) {
+      return {
+        ok: false,
+        questions: [],
+        message: "Could not find Greenhouse application form on the page.",
+      };
+    }
+
+    const submitUrl = form.attr("action");
+    if (!submitUrl) {
+      return {
+        ok: false,
+        questions: [],
+        message: "Could not find the form submission URL.",
+      };
+    }
+
+    const hiddenFields: Record<string, string> = {};
+    $("input[type='hidden']").each((_, el) => {
+      const name = $(el).attr("name");
+      const val = $(el).val();
+      if (name && val) hiddenFields[name] = val.toString();
+    });
+
+    const questions: InspectedQuestion[] = [];
+    $(".custom_question").each((_, el) => {
+      const label = $(el).find("label").text().trim();
+      const input = $(el).find("input[type='text'], select, textarea").first();
+      const name = input.attr("name");
+      if (!name || !label || !input.length) return;
+
+      const tag = input[0].tagName?.toLowerCase();
+      const answerOrAnswers = getAnswerForQuestion(label, profile);
+
+      if (tag === "select") {
+        const optionList = $(el)
+          .find("option")
+          .toArray()
+          .map((opt) => ({
+            value: $(opt).attr("value") || "",
+            text: $(opt).text().trim(),
+          }));
+        questions.push({
+          name,
+          label,
+          kind: "select",
+          options: optionList.map((o) => o.text).filter(Boolean),
+          suggestedAnswer: pickSelectOption(optionList, answerOrAnswers),
+        });
+      } else {
+        const suggested = Array.isArray(answerOrAnswers)
+          ? answerOrAnswers[0]
+          : answerOrAnswers;
+        questions.push({
+          name,
+          label,
+          kind: tag === "textarea" ? "textarea" : "text",
+          suggestedAnswer: suggested,
+        });
+      }
+    });
+
+    return { ok: true, submitUrl, hiddenFields, questions };
+  } catch (error) {
+    console.error(`Greenhouse inspection failed for ${job.id}:`, error);
+    return {
+      ok: false,
+      questions: [],
+      message: "Could not inspect Greenhouse application form.",
+    };
+  }
+}
+
+export async function applyToGreenhouse(
+  job: Job,
+  profile: UserProfile,
+  options?: GreenhouseApplyOptions
+) {
+  console.log(`[Auto-Apply] Submitting application to Greenhouse: ${job.company} - ${job.title}...`);
+  try {
+    const inspected = await inspectGreenhouseForm(job, profile);
+    if (!inspected.ok || !inspected.submitUrl) {
+      return {
+        success: false,
+        message: inspected.message || "Failed to access company application page.",
+      };
+    }
+
+    const formData = new FormData();
+    for (const [name, val] of Object.entries(inspected.hiddenFields ?? {})) {
+      formData.append(name, val);
+    }
+
+    formData.append("job_application[first_name]", profile.firstName);
+    formData.append("job_application[last_name]", profile.lastName);
+    formData.append("job_application[email]", profile.email);
+    formData.append("job_application[phone]", profile.phone || "");
+    if (profile.location) formData.append("job_application[location]", profile.location);
+
+    if (profile.linkedin) formData.append("job_application[answers][LinkedIn]", profile.linkedin);
+    if (profile.github) formData.append("job_application[answers][GitHub]", profile.github);
+    if (profile.portfolio) formData.append("job_application[answers][Portfolio]", profile.portfolio);
+
+    if (options?.resumeFile?.base64) {
+      const buffer = Buffer.from(options.resumeFile.base64, "base64");
+      const blob = new Blob([buffer], {
+        type: options.resumeFile.type || "application/pdf",
+      });
+      formData.append("job_application[resume]", blob, options.resumeFile.name || "resume.pdf");
+    }
+
+    for (const q of inspected.questions) {
+      const override = options?.customAnswers?.[q.name];
+      const useWhyFit =
+        !override &&
+        options?.whyFit &&
+        q.kind === "textarea" &&
+        FIT_QUESTION_PATTERN.test(q.label);
+      const value = override ?? (useWhyFit ? options!.whyFit! : q.suggestedAnswer);
+      formData.append(q.name, value);
+    }
+
+    const targetUrl = inspected.submitUrl.startsWith("http")
+      ? inspected.submitUrl
+      : `https://boards.greenhouse.io${inspected.submitUrl}`;
+
+    const submitResponse = await fetch(targetUrl, {
+      method: "POST",
+      body: formData,
+      headers: { "User-Agent": BROWSER_UA },
+      signal: AbortSignal.timeout(20_000),
+    });
+
+    if (submitResponse.ok) {
+      return { success: true, message: "Successfully submitted application payload!" };
+    }
+    return {
+      success: false,
+      message: `Submission rejected by server (Status ${submitResponse.status}). Bot protections or required fields may be active.`,
+    };
+  } catch (err) {
+    console.error(err);
+    return { success: false, message: "An error occurred while building the submission payload." };
+  }
+}
+
+export async function applyToLever(job: Job, _profile: UserProfile) {
+  console.log(`[Auto-Apply] Lever direct POST unavailable for ${job.company} - ${job.title}`);
+  return {
+    success: false,
+    message: "Lever requires browser submission. Open the application page and use Magic Fill.",
+  };
 }

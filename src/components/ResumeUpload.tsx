@@ -1,18 +1,66 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ResumeData } from "@/types";
+
+export interface UploadedResumeFile {
+  name: string;
+  type: string;
+  base64: string;
+}
 
 interface Props {
   onResumeProcessed: (data: ResumeData | null) => void;
+  onFileSelected?: (file: UploadedResumeFile | null) => void;
 }
 
-export default function ResumeUpload({ onResumeProcessed }: Props) {
+function readFileAsBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function ResumeUpload({ onResumeProcessed, onFileSelected }: Props) {
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resumeData, setResumeData] = useState<ResumeData | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const restored = useRef(false);
+
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    try {
+      const saved = localStorage.getItem("job_finder_resume_data");
+      if (!saved) return;
+      const data = JSON.parse(saved) as ResumeData;
+      if (typeof data.rawText !== "string" || !Array.isArray(data.skills) || !Array.isArray(data.keywords)) {
+        localStorage.removeItem("job_finder_resume_data");
+        return;
+      }
+      setResumeData(data);
+      setFileName(localStorage.getItem("job_finder_resume_name") || "Saved resume");
+      const savedFile = localStorage.getItem("job_finder_resume_file");
+      if (savedFile && onFileSelected) {
+        const file = JSON.parse(savedFile) as UploadedResumeFile;
+        if (typeof file.name === "string" && typeof file.type === "string" &&
+          typeof file.base64 === "string" && file.base64.length <= 5_500_000) {
+          onFileSelected(file);
+        }
+      }
+      onResumeProcessed(data);
+    } catch {
+      localStorage.removeItem("job_finder_resume_data");
+    }
+  }, [onFileSelected, onResumeProcessed]);
 
   async function handleFile(file: File) {
     setLoading(true);
@@ -33,7 +81,25 @@ export default function ResumeUpload({ onResumeProcessed }: Props) {
       const data = json as ResumeData;
       setResumeData(data);
       setFileName(file.name);
+      try {
+        localStorage.setItem("job_finder_resume_data", JSON.stringify(data));
+        localStorage.setItem("job_finder_resume_name", file.name);
+      } catch {
+        setError("Resume parsed, but this browser could not save it for future sessions.");
+      }
       onResumeProcessed(data);
+      if (onFileSelected && file.size <= 3_800_000) {
+        readFileAsBase64(file)
+          .then((base64) => {
+            const uploaded = { name: file.name, type: file.type, base64 };
+            onFileSelected(uploaded);
+            try { localStorage.setItem("job_finder_resume_file", JSON.stringify(uploaded)); } catch { /* Keep this session's attachment. */ }
+          })
+          .catch(() => onFileSelected(null));
+      } else {
+        localStorage.removeItem("job_finder_resume_file");
+        onFileSelected?.(null);
+      }
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -57,7 +123,11 @@ export default function ResumeUpload({ onResumeProcessed }: Props) {
     setResumeData(null);
     setFileName(null);
     setError(null);
+    localStorage.removeItem("job_finder_resume_data");
+    localStorage.removeItem("job_finder_resume_name");
+    localStorage.removeItem("job_finder_resume_file");
     onResumeProcessed(null);
+    onFileSelected?.(null);
   }
 
   if (resumeData) {
@@ -73,7 +143,7 @@ export default function ResumeUpload({ onResumeProcessed }: Props) {
             <div>
               <p className="text-sm font-semibold text-blue-900">{fileName}</p>
               <p className="text-xs text-blue-600">
-                {resumeData.skills.length} skills extracted · Jobs sorted by match
+                {resumeData.skills.length} skills extracted · Master resume saved in this browser for matching and Greenhouse applications
               </p>
             </div>
           </div>
@@ -137,7 +207,7 @@ export default function ResumeUpload({ onResumeProcessed }: Props) {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-700">
-                  Upload resume to filter jobs
+                  Upload your master resume to rank jobs and apply
                 </p>
                 <p className="text-xs text-gray-500 mt-0.5">
                   PDF, DOCX, or TXT · Max 5MB · Drag & drop or click

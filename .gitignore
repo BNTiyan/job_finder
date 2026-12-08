@@ -20,3 +20,6 @@ Thumbs.db
 
 # Dedicated Ollama weights and runtime files
 ollama_models/
+
+# Personal resume deliverables contain contact and employment details.
+/output/resume/

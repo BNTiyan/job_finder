@@ -213,6 +213,15 @@ const COMPANY_ENTRIES: Company[] = [
   { id: "gm", name: "General Motors", industry: "Automotive", careersUrl: "https://search-careers.gm.com/en/jobs/", scrapedUrl: "https://generalmotors.wd5.myworkdayjobs.com/Careers_GM", atsType: "workday", logoColor: "bg-blue-800" },
   { id: "google", name: "Google", industry: "Tech", careersUrl: "https://www.google.com/about/careers/applications/jobs/results/", feedMode: "careers-only", feedNote: "Verified posting dates unavailable for the 48-hour feed", atsType: "custom", logoColor: "bg-blue-600" },
   { id: "tesla", name: "Tesla", industry: "Automotive", careersUrl: "https://www.tesla.com/careers/search", feedMode: "careers-only", feedNote: "Automated requests blocked (HTTP 403)", atsType: "custom", logoColor: "bg-red-700" },
+  { id: "nvidia", name: "NVIDIA", industry: "Tech", careersUrl: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite", scrapedUrl: "https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite", atsType: "workday", logoColor: "bg-green-600" },
+  { id: "amd", name: "AMD", industry: "Tech", careersUrl: "https://careers.amd.com/careers-home/jobs", scrapedUrl: "https://careers.amd.com", atsType: "icims", logoColor: "bg-red-700" },
+  { id: "intel", name: "Intel", industry: "Tech", careersUrl: "https://intel.wd1.myworkdayjobs.com/External", scrapedUrl: "https://intel.wd1.myworkdayjobs.com/External", atsType: "workday", logoColor: "bg-blue-700" },
+  { id: "waymo", name: "Waymo", industry: "Automotive", careersUrl: "https://careers.withwaymo.com/jobs", atsType: "greenhouse", atsSlug: "waymo", logoColor: "bg-emerald-600" },
+  { id: "amazon", name: "Amazon", industry: "Tech", careersUrl: "https://www.amazon.jobs/en/", atsType: "custom", logoColor: "bg-amber-600" },
+  { id: "meta", name: "Meta", industry: "Tech", careersUrl: "https://www.metacareers.com/jobs", feedMode: "careers-only", feedNote: "Public dated API unavailable for automated fetching", atsType: "custom", logoColor: "bg-blue-600" },
+  { id: "apple", name: "Apple", industry: "Tech", careersUrl: "https://jobs.apple.com/en-us/search", feedMode: "careers-only", feedNote: "Public dated API unavailable for automated fetching", atsType: "custom", logoColor: "bg-gray-900" },
+  { id: "microsoft", name: "Microsoft", industry: "Tech", careersUrl: "https://apply.careers.microsoft.com/careers", feedMode: "careers-only", feedNote: "Automated requests rate-limited (HTTP 429)", atsType: "custom", logoColor: "bg-sky-600" },
+  { id: "qualcomm", name: "Qualcomm", industry: "Tech", careersUrl: "https://careers.qualcomm.com/careers", feedMode: "careers-only", feedNote: "Automated requests blocked (HTTP 403)", atsType: "custom", logoColor: "bg-indigo-700" },
   ...SPONSOR_COMPANIES,
 ];
 

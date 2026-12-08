@@ -1,4 +1,4 @@
-import { fetchPublicWorkdayJobs, fetchRivianJobs } from "./enterpriseJobs";
+import { fetchAmazonJobs, fetchIcimsJobs, fetchPublicWorkdayJobs } from "./enterpriseJobs";
 import { sponsorshipStatus } from "./sponsorship";
 import { fetchFordJobs } from "./fordJobs";
 import { Job } from "@/types";
@@ -498,9 +498,12 @@ export async function fetchJobsForCompany(companyId: string): Promise<Job[]> {
   if (company?.atsType) {
     const slug = company.atsSlug ?? companyId;
     switch (company.atsType) {
-      case "custom": return companyId === "ford" ? fetchFordJobs() : [];
+      case "custom":
+        if (companyId === "ford") return fetchFordJobs();
+        if (companyId === "amazon") return fetchAmazonJobs();
+        return [];
       case "workday": return fetchPublicWorkdayJobs(companyId);
-      case "icims": return companyId === "rivian" ? fetchRivianJobs() : [];
+      case "icims": return fetchIcimsJobs(companyId);
       case "ashby": return fetchAshbyJobs(companyId, slug);
       case "greenhouse": {
         try {

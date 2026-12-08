@@ -51,7 +51,13 @@ export function ProfileProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const updateProfile = (updates: Partial<UserProfile>) => {
-        const newProfile = { ...profile, ...updates };
+        let saved: Partial<UserProfile> = {};
+        try {
+            saved = JSON.parse(localStorage.getItem('user_profile') || '{}');
+        } catch {
+            // Recover from malformed local profile data using the current in-memory values.
+        }
+        const newProfile = { ...DEFAULT_PROFILE, ...profile, ...saved, ...updates };
         setProfile(newProfile);
         localStorage.setItem('user_profile', JSON.stringify(newProfile));
     };

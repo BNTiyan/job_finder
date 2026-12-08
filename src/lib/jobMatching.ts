@@ -11,15 +11,16 @@ export interface JobFilters {
 const SOFT = new Set(["agile", "scrum", "jira", "leadership", "communication", "collaboration", "analytical", "cross-functional", "teamwork", "testing", "git", "github", "ui", "ux", "security"]);
 // Responsibilities and concrete tools provide evidence across the whole resume.
 const FAMILIES = [
-  ["platform", "infrastructure", "kubernetes", "terraform", "aws", "azure", "gcp", "site reliability", "observability", "distributed systems"],
-  ["python", "java", "node.js", "fastapi", "django", "flask", "spring", "graphql", "microservices", "restful", "backend", "sdk"],
+  ["platform", "infrastructure", "kubernetes", "terraform", "aws", "azure", "gcp", "site reliability", "observability", "distributed systems", "developer platform", "internal developer platform", "agent sdk", "developer tooling", "infrastructure as code"],
+  ["python", "java", "node.js", "fastapi", "django", "flask", "spring", "graphql", "microservices", "restful", "backend", "sdk", "event-driven architecture", "high-throughput"],
   ["react", "typescript", "javascript", "angular", "frontend", "accessibility", "html", "css"],
-  ["machine learning", "deep learning", "llm", "rag", "langchain", "langgraph", "mlflow", "kubeflow", "model deployment", "computer vision", "mlops"],
+  ["machine learning", "deep learning", "llm", "rag", "langchain", "langgraph", "mlflow", "kubeflow", "model deployment", "computer vision", "mlops", "ml infrastructure", "ml platform", "model lifecycle", "feature pipeline", "experiment tracking", "training infrastructure", "agentic systems", "aws bedrock", "tool calling", "mcp"],
   ["etl", "data pipeline", "airflow", "sql", "postgresql", "spark", "redshift", "iceberg", "data engineering"],
   ["pytest", "jest", "selenium", "test automation", "automation framework", "tdd", "unit testing", "integration testing", "validation", "jenkins"],
   ["adas", "aspice", "doors", "v-model", "object detection", "sensor fusion", "automotive", "requirements traceability"],
   ["scrum master", "sprint planning", "agile delivery", "retrospectives", "stakeholder management", "team leadership"],
   ["product designer", "ux designer", "user research", "figma", "wireframes", "prototyping", "design system", "usability testing", "interaction design"],
+  ["content processing", "audio processing", "video processing", "transcript processing", "metadata enrichment", "multimodal", "content understanding", "feature stores"],
 ];
 const SPECIALTIES: [RegExp, string[]][] = [
   [/\b(product design|product designer|ux designer|ui designer|visual design|user researcher)\b/i, FAMILIES[8]],

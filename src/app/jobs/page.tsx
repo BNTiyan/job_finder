@@ -3,10 +3,12 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import JobCard from "@/components/JobCard";
-import ResumeUpload from "@/components/ResumeUpload";
+import ResumeUpload, { UploadedResumeFile } from "@/components/ResumeUpload";
 import FilterSidebar from "@/components/FilterSidebar";
+import TopApplyAgent from "@/components/TopApplyAgent";
 import { Job, JobsApiResponse, ResumeData } from "@/types";
 import { COMPANY_MAP } from "@/data/companies";
+import { useProfile } from "@/context/ProfileContext";
 
 interface Filters {
   industries: string[];
@@ -19,6 +21,7 @@ interface Filters {
 // ─── Inner page component ────────────────────────────────────────────────────
 
 function JobsPageInner() {
+  const { profile, updateProfile } = useProfile();
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -37,6 +40,7 @@ function JobsPageInner() {
   const [loading, setLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [resumeData, setResumeData] = useState<ResumeData | null>(null);
+  const [resumeFile, setResumeFile] = useState<UploadedResumeFile | null>(null);
   const [filters, setFilters] = useState<Filters>({
     industries: [],
     sources: [],
@@ -79,15 +83,34 @@ function JobsPageInner() {
 
   const handleResumeProcessed = (data: ResumeData | null) => {
     setResumeData(data);
+    if (data) {
+      const text = data.rawText;
+      const nameMatch = text.match(/(?:^|\n)\s*([A-Z][A-Za-z'-]+)\s+([A-Z][A-Za-z'-]+)\s*(?:\n|$)/);
+      const email = text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
+      const phone = text.match(/(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}/)?.[0];
+      const linkedin = text.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9-]+/i)?.[0];
+      const github = text.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9-]+/i)?.[0];
+      const defaults = {
+        ...(nameMatch ? { firstName: nameMatch[1], lastName: nameMatch[2] } : {}),
+        ...(email ? { email } : {}),
+        ...(phone ? { phone } : {}),
+        ...(linkedin ? { linkedin } : {}),
+        ...(github ? { github } : {}),
+      };
+      const missing = Object.fromEntries(
+        Object.entries(defaults).filter(([key, value]) =>
+          !profile[key as keyof typeof profile]?.trim() && value
+        )
+      );
+      if (Object.keys(missing).length > 0) updateProfile(missing);
+    }
     if (pageParam !== 1) setPage(1);
   };
 
   // Server filters and ranks the complete snapshot before pagination.
   const displayJobs = allJobs;
 
-  const topMatches = resumeData
-    ? displayJobs.filter(j => (j.matchScore ?? 0) >= 70).slice(0, 5)
-    : [];
+  const topMatches = resumeData ? displayJobs.slice(0, 10) : [];
 
   function setPage(p: number) {
     const params = new URLSearchParams(searchParams.toString());
@@ -159,7 +182,7 @@ function JobsPageInner() {
         {/* Main content */}
         <div className="flex-1 min-w-0">
           {/* Resume upload */}
-          <ResumeUpload onResumeProcessed={handleResumeProcessed} />
+          <ResumeUpload onResumeProcessed={handleResumeProcessed} onFileSelected={setResumeFile} />
 
           {/* Error */}
           {apiError && (
@@ -189,30 +212,13 @@ function JobsPageInner() {
             </div>
           )}
 
-          {/* Top Matches Auto-Apply */}
+          {/* Top-10 Auto-Apply Agent */}
           {!loading && topMatches.length > 0 && (
-            <div className="mb-6 p-5 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h3 className="text-green-900 font-bold text-lg flex items-center gap-2">
-                  <span className="text-xl">🚀</span> You have high-matching jobs!
-                </h3>
-                <p className="text-green-700 text-sm mt-1">
-                  We found {topMatches.length} job{topMatches.length > 1 ? "s" : ""} with a match score of 70% or higher.
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  alert("Opening applications in new tabs. Please ensure your browser allows pop-ups for this site.");
-                  topMatches.forEach(job => window.open(job.applyUrl, '_blank'));
-                }}
-                className="whitespace-nowrap px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white text-sm font-bold rounded-lg shadow-md hover:shadow-lg transition-all active:scale-95 flex items-center gap-2"
-              >
-                Auto-Apply to Top {topMatches.length}
-                <svg className="w-4 h-4" baseProfile="tiny" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M10 14L21 3m0 0h-6.5M21 3v6.5M10 14l-7-3.5 18-7.5-7.5 18-3.5-7z" />
-                </svg>
-              </button>
-            </div>
+            <TopApplyAgent
+              jobs={topMatches}
+              resumeData={resumeData}
+              resumeFile={resumeFile}
+            />
           )}
 
           {/* Job list */}
