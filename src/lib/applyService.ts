@@ -99,13 +99,21 @@ export async function inspectGreenhouseForm(
     }
 
     const html = await response.text();
+    const finalHost = new URL(response.url || fetchUrl).hostname;
+    if (finalHost === "job-boards.greenhouse.io" || /recaptcha|captcha/i.test(html)) {
+      return {
+        ok: false,
+        questions: [],
+        message: "This Greenhouse application uses an interactive form or CAPTCHA. Open the posting and complete it in your browser.",
+      };
+    }
     const $ = cheerio.load(html);
-    const form = $("form#application_form");
+    const form = $("form#application_form, form#application-form");
     if (!form.length) {
       return {
         ok: false,
         questions: [],
-        message: "Could not find Greenhouse application form on the page.",
+        message: "Greenhouse's application form is not available for automatic inspection. Open the posting and complete it in your browser.",
       };
     }
 

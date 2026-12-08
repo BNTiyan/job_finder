@@ -175,7 +175,7 @@ export async function prepareTopApplyPlan(
 
   return mapWithConcurrency(topJobs, 3, async (job, index) => {
     const matchedSkills = extractMatchedSkills(job, resume);
-    const mode: AgentExecutionMode = job.source === "greenhouse" ? "auto-submit" : "guided-open";
+    let mode: AgentExecutionMode = job.source === "greenhouse" ? "auto-submit" : "guided-open";
     const { text: whyFit, source: whyFitSource } = await draftWhyFitAnswer(
       job,
       resume,
@@ -201,6 +201,7 @@ export async function prepareTopApplyPlan(
         }));
       } else {
         notes = inspected.message;
+        mode = "guided-open";
       }
     } else if (mode === "guided-open") {
       notes = `Direct API submission is unavailable for ${job.source}. Ready to open with Magic Fill & copied fit answer.`;
